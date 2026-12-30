@@ -1,18 +1,18 @@
 
-"""Gestion du cache Redis local ou Upstash."""
-import json
+"""Gestion du cache Redis : local avec Docker, distant avec Upstash."""
 import os
+import json
 import redis
-from upstash_redis import Redis
-
 import base
 
 DUREE = 60
 
-# Vercel : connexion Redis distante Upstash.
-# Local : connexion au conteneur Docker.
+# Sur Vercel : connexion HTTP à Upstash.
+# En local : connexion à Redis Docker.
 if os.getenv("UPSTASH_REDIS_REST_URL") and os.getenv("UPSTASH_REDIS_REST_TOKEN"):
-    r = Redis.from_env()
+    from upstash_redis import Redis as UpstashRedis
+
+    r = UpstashRedis.from_env()
 else:
     r = redis.Redis(
         host="127.0.0.1",
@@ -35,7 +35,6 @@ def lire_copie(cle):
 
 def lire_avec_redis(categorie):
     cle = "produits:" + categorie
-
     produits = lire_copie(cle)
 
     if produits is not None:
@@ -43,7 +42,6 @@ def lire_avec_redis(categorie):
 
     produits = base.lire_produits(categorie)
     garder_copie(cle, produits)
-
     return produits, "base"
 
 

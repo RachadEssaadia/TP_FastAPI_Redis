@@ -1,22 +1,32 @@
-"""Tout ce qui parle à Redis : exercices 2, 3 et 5."""
-import json
-import redis
-import base
 
-# Redis du TP : conteneur Docker redis_tp exposé sur le port hôte 6380.
-r = redis.Redis(host="127.0.0.1", port=6380, decode_responses=True)
+"""Gestion du cache Redis local ou Upstash."""
+import json
+import os
+import redis
+from upstash_redis import Redis
+
+import base
 
 DUREE = 60
 
+# Vercel : connexion Redis distante Upstash.
+# Local : connexion au conteneur Docker.
+if os.getenv("UPSTASH_REDIS_REST_URL") and os.getenv("UPSTASH_REDIS_REST_TOKEN"):
+    r = Redis.from_env()
+else:
+    r = redis.Redis(
+        host="127.0.0.1",
+        port=6380,
+        decode_responses=True
+    )
+
 
 def garder_copie(cle, produits):
-    """Sérialise la liste et la conserve dans Redis pendant DUREE secondes."""
     texte = json.dumps(produits, ensure_ascii=False)
     r.set(cle, texte, ex=DUREE)
 
 
 def lire_copie(cle):
-    """Renvoie None si la clé est absente, sinon la liste désérialisée."""
     texte = r.get(cle)
     if texte is None:
         return None
@@ -24,17 +34,18 @@ def lire_copie(cle):
 
 
 def lire_avec_redis(categorie):
-    """Cherche d'abord dans Redis, puis dans SQLite en cas d'absence."""
     cle = "produits:" + categorie
+
     produits = lire_copie(cle)
+
     if produits is not None:
         return produits, "redis"
 
     produits = base.lire_produits(categorie)
     garder_copie(cle, produits)
+
     return produits, "base"
 
 
 def supprimer_copies(categorie):
-    """Invalide la liste globale et celle de la catégorie modifiée."""
     r.delete("produits:toutes", "produits:" + categorie)
